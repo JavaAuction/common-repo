@@ -1,57 +1,60 @@
 package com.javaauction.global.presentation.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import com.javaauction.global.infrastructure.code.ResponseCode;
+import com.javaauction.global.presentation.exception.ErrorResponse;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import org.springframework.validation.BindingResult;
+
+import java.util.Collections;
+import java.util.List;
 
 @Getter
+@AllArgsConstructor
+@Builder
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@JsonPropertyOrder({"code", "message", "data"})
 public class ApiResponse<T> {
 
-    /** 비즈니스 에러 코드 (성공 시 null) */
-    private final String code;
-
-    /** 사용자 메시지 (에러 또는 성공 메세지) */
+    private final boolean success;
+    private final String code;     // 커스텀 코드 AUTH-200, USER-001 등
     private final String message;
+    private final T data;          // 성공 시 응답 데이터
+    private final List<ErrorResponse.FieldError> errors; // 실패 시 필드 오류 목록
 
-    /** 응답 본문 데이터 */
-    private final T data;
-
-
-    private ApiResponse(String code, String message, T data) {
-        this.code = code;
-        this.message = message;
-        this.data = data;
+    public static <T> ApiResponse<T> success(ResponseCode successCode, T data) {
+        return ApiResponse.<T>builder()
+                .success(true)
+                .code(successCode.getCode())
+                .message(successCode.getMessage())
+                .data(data)
+                .build();
     }
 
-    /**  성공 응답 */
-    public static <T> ApiResponse<T> successMessage(String code, String message, T data) {
-        return new ApiResponse<>(code, message, data);
+    public static <T> ApiResponse<T> success(ResponseCode successCode) {
+        return ApiResponse.<T>builder()
+                .success(true)
+                .code(successCode.getCode())
+                .message(successCode.getMessage())
+                .build();
     }
 
-    /**  성공 응답 (데이터만) */
-    public static <T> ApiResponse<T> success(T data) {
-        return new ApiResponse<>(null, null, data);
+    public static ApiResponse<Void> error(ResponseCode errorCode) {
+        return ApiResponse.<Void>builder()
+                .success(false)
+                .code(errorCode.getCode())
+                .message(errorCode.getMessage())
+                .errors(Collections.emptyList())
+                .build();
     }
 
-    /**  성공 응답 (데이터 없이 메시지만) */
-    public static <T> ApiResponse<T> successMessage(String code, String message) {
-        return new ApiResponse<>(code, message, null);
-    }
-
-    /**  본문 없는 성공 응답 (BaseErrorCode 기반) */
-    public static <T> ApiResponse<T> noContent() {
-        return new ApiResponse<>(null, null, null);
-    }
-
-    /**  응답 데이터가 없는 실패 응답 */
-    public static <T> ApiResponse<T> fail(String code, String message) {
-        return new ApiResponse<>(code,message,null);
-    }
-
-    /**   실패 응답 */
-    public static <T> ApiResponse<T> fail(String code, String message, T data) {
-        return new ApiResponse<>(code, message, data);
+    public static ApiResponse<Void> error(ResponseCode errorCode, BindingResult bindingResult) {
+        return ApiResponse.<Void>builder()
+                .success(false)
+                .code(errorCode.getCode())
+                .message(errorCode.getMessage())
+                .errors(ErrorResponse.FieldError.of(bindingResult))
+                .build();
     }
 }
